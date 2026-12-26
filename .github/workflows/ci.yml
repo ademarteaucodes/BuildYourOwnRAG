@@ -235,9 +235,9 @@ jobs:
           python context_safety_evaluation.py evals/context_safety_scenarios.jsonl --output "$report"
           git add -- "$report"
           if git diff --cached --quiet; then exit 0; fi
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit --author="ademarteaucodes <189034489+ademarteaucodes@users.noreply.github.com>" -m 'Refresh retrieved-context evaluation results'
+          git config user.name 'ademarteaucodes'
+          git config user.email '189034489+ademarteaucodes@users.noreply.github.com'
+          git commit -m 'Refresh retrieved-context evaluation results'
           git push origin HEAD:main
 
   publish-daily-reports:
@@ -282,7 +282,7 @@ jobs:
           mkdir -p reports
           jq --arg revision "$GITHUB_SHA" --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"             '{revision: $revision, run: $run, result: .}'             "$RUNNER_TEMP/daily-measurements/$REPORT" > "$destination"
           git add -- "$destination"
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit --author="ademarteaucodes <189034489+ademarteaucodes@users.noreply.github.com>" -m "Record $day measurement for ${BRANCH##*/}"
+          git config user.name 'ademarteaucodes'
+          git config user.email '189034489+ademarteaucodes@users.noreply.github.com'
+          git commit -m "Record $day measurement for ${BRANCH##*/}"
           git push origin "HEAD:refs/heads/$BRANCH"
