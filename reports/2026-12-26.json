@@ -1,0 +1,32 @@
+{
+  "revision": "d14f0bd3e78d70dd858e2dd498cf5e0b237701a9",
+  "run": "https://github.com/ademarteaucodes/BuildYourOwnRAG/actions/runs/51918346965",
+  "result": {
+    "schema_version": 2,
+    "configuration": "FastAPI TestClient with deterministic mocked retrieval and generation; the rate-limit bucket is pre-sized to the declared benchmark workload",
+    "iterations_per_mode": 100,
+    "warmup_requests_per_mode": 10,
+    "results": [
+      {
+        "mode": "baseline_cache_bypassed",
+        "p50_latency_ms": 1.563,
+        "p95_latency_ms": 1.853,
+        "throughput_requests_per_second": 619.62,
+        "cache_status_counts": {
+          "bypass": 100
+        },
+        "provider_calls": 100
+      },
+      {
+        "mode": "optimized_warm_cache",
+        "p50_latency_ms": 1.518,
+        "p95_latency_ms": 1.667,
+        "throughput_requests_per_second": 642.69,
+        "cache_status_counts": {
+          "hit": 100
+        },
+        "provider_calls": 0
+      }
+    ]
+  }
+}
