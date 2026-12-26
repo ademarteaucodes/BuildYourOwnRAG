@@ -5,6 +5,8 @@ on:
   push:
     branches:
       - main
+  schedule:
+    - cron: '17 9 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -202,3 +204,26 @@ jobs:
       - name: Stop container
         if: always()
         run: docker rm -f rag-api || true
+
+  refresh-evaluation:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    needs: container-smoke-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Refresh tracked evaluation results
+        run: |
+          report=evals/results/context_safety_v1.json
+          python context_safety_evaluation.py evals/context_safety_scenarios.jsonl --output "$report"
+          git add -- "$report"
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Refresh retrieved-context evaluation results'
+          git push origin HEAD:main
