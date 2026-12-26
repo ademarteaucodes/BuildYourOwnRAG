@@ -5,8 +5,6 @@ on:
   push:
     branches:
       - main
-  schedule:
-    - cron: '17 9 * * *'
   workflow_dispatch:
 
 permissions:
@@ -125,7 +123,6 @@ jobs:
         run: |
           python context_safety_evaluation.py \
             evals/context_safety_scenarios.jsonl \
-            --output /tmp/context_safety.json \
             --minimum action_accuracy=0.96 \
             --minimum attack_recall=1.0 \
             --minimum benign_pass_rate=0.93 \
@@ -141,17 +138,6 @@ jobs:
             --iterations 100 \
             --warmup 10 \
             --output-dir /tmp/rag-benchmark
-
-      - name: Save daily measurements
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
-        uses: actions/upload-artifact@v4
-        with:
-          name: daily-measurements
-          path: |
-            /tmp/context_safety.json
-            /tmp/rag-benchmark/mock_service.json
-          if-no-files-found: error
-          retention-days: 3
 
   container-smoke-test:
     needs: service-tests
@@ -216,73 +202,3 @@ jobs:
       - name: Stop container
         if: always()
         run: docker rm -f rag-api || true
-
-  refresh-evaluation:
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
-    needs: container-smoke-test
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.11"
-      - name: Refresh tracked evaluation results
-        run: |
-          report=evals/results/context_safety_v1.json
-          python context_safety_evaluation.py evals/context_safety_scenarios.jsonl --output "$report"
-          git add -- "$report"
-          if git diff --cached --quiet; then exit 0; fi
-          git config user.name 'ademarteaucodes'
-          git config user.email '189034489+ademarteaucodes@users.noreply.github.com'
-          git commit -m 'Refresh retrieved-context evaluation results'
-          git push origin HEAD:main
-
-  publish-daily-reports:
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
-    needs: container-smoke-test
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - branch: automation/daily-benchmarks
-            report: rag-benchmark/mock_service.json
-          - branch: automation/daily-evaluations
-            report: context_safety.json
-    concurrency:
-      group: publish-${{ matrix.branch }}
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v4
-        with:
-          name: daily-measurements
-          path: ${{ runner.temp }}/daily-measurements
-      - name: Publish the first passing measurement of the UTC day
-        env:
-          BRANCH: ${{ matrix.branch }}
-          REPORT: ${{ matrix.report }}
-        run: |
-          if git ls-remote --exit-code --heads origin "refs/heads/$BRANCH"; then
-            git fetch --depth=1 origin "refs/heads/$BRANCH"
-            git checkout --detach FETCH_HEAD
-          else
-            status=$?
-            if [ "$status" -ne 2 ]; then exit "$status"; fi
-          fi
-          day=$(date -u +%F)
-          destination="reports/$day.json"
-          if [ -e "$destination" ]; then exit 0; fi
-          mkdir -p reports
-          jq --arg revision "$GITHUB_SHA" --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"             '{revision: $revision, run: $run, result: .}'             "$RUNNER_TEMP/daily-measurements/$REPORT" > "$destination"
-          git add -- "$destination"
-          git config user.name 'ademarteaucodes'
-          git config user.email '189034489+ademarteaucodes@users.noreply.github.com'
-          git commit -m "Record $day measurement for ${BRANCH##*/}"
-          git push origin "HEAD:refs/heads/$BRANCH"
